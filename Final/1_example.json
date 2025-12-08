@@ -1,0 +1,153 @@
+{
+  "student_id": "1",
+  "name": "John Pork",
+  "grade": "C",
+  "summary_feedback": "You answered the prompt with a clear beginning, middle, and end, and you explained your feelings about the event. However, there are many spelling and verb tense mistakes, and some sentences are confusing or too informal for school writing. Revise by correcting the misspelled words, fixing past-tense verbs, and making your description of the place and why it is memorable more clear.",
+  "issues": [
+    {
+      "type": "grammar",
+      "quote": "The memrable day I had was like when I went somewere but I dont even remmber good.",
+      "comment": "Missing apostrophe in the contraction.",
+      "correction": "The memrable day I had was like when I went somewere but I don't even remmber good."
+    },
+    {
+      "type": "grammar",
+      "quote": "remmber good.",
+      "comment": "Incorrect adverb form; use an adverb after the verb.",
+      "correction": "remmber well."
+    },
+    {
+      "type": "vocabulary",
+      "quote": "memrable",
+      "comment": "Misspelled word.",
+      "correction": "memorable"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "somewere",
+      "comment": "Misspelled word.",
+      "correction": "somewhere"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "remmber",
+      "comment": "Misspelled word.",
+      "correction": "remember"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "dont",
+      "comment": "Misspelled contraction.",
+      "correction": "don't"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "cuz",
+      "comment": "Informal slang; use standard word in school writing.",
+      "correction": "because"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "somthing",
+      "comment": "Misspelled word.",
+      "correction": "something"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "runing",
+      "comment": "Misspelled word.",
+      "correction": "running"
+    },
+    {
+      "type": "grammar",
+      "quote": "I was eating chips and then a bird stoled it",
+      "comment": "Wrong past tense of the verb.",
+      "correction": "I was eating chips and then a bird stole it"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "stoled",
+      "comment": "Misspelled and incorrect past tense form.",
+      "correction": "stole"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "screemed",
+      "comment": "Misspelled word.",
+      "correction": "screamed"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "telled",
+      "comment": "Incorrect past tense form.",
+      "correction": "told"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "wierd",
+      "comment": "Misspelled word.",
+      "correction": "weird"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "cuz",
+      "comment": "Informal slang; use standard word in school writing.",
+      "correction": "because"
+    },
+    {
+      "type": "vocabulary",
+      "quote": "memrable",
+      "comment": "Misspelled word.",
+      "correction": "memorable"
+    },
+    {
+      "type": "grammar",
+      "quote": "when I went somewere but I dont even remmber good.",
+      "comment": "Run-on structure; needs clearer connection or separation.",
+      "correction": "when I went somewhere, but I don't even remember well."
+    },
+    {
+      "type": "grammar",
+      "quote": "I think it was the zoo or maybe a park cuz there was animals or dogs or somthing runing.",
+      "comment": "Inconsistent use of singular/plural and informal connector; needs clearer wording.",
+      "correction": "I think it was the zoo or maybe a park because there were animals or dogs or something running."
+    },
+    {
+      "type": "grammar",
+      "quote": "my mom telled me stop",
+      "comment": "Missing \"to\" before the verb.",
+      "correction": "my mom told me to stop"
+    },
+    {
+      "type": "grammar",
+      "quote": "Then we leaved early.",
+      "comment": "Wrong past tense of the verb.",
+      "correction": "Then we left early."
+    },
+    {
+      "type": "vocabulary",
+      "quote": "leaved",
+      "comment": "Incorrect past tense form.",
+      "correction": "left"
+    },
+    {
+      "type": "grammar",
+      "quote": "mad but also hungry again.",
+      "comment": "Fragment; should be connected to form a complete sentence.",
+      "correction": "mad but also hungry again, too."
+    },
+    {
+      "type": "coherence",
+      "quote": "The memrable day I had was like when I went somewere but I dont even remmber good.",
+      "comment": "The day is called memorable but the writer says they do not remember it well, which is confusing.",
+      "correction": "The memorable day I had was when I went somewhere that I still remember because something surprising happened."
+    },
+    {
+      "type": "content",
+      "quote": "I dont even remmber good.",
+      "comment": "The task asks for a memorable day; saying it is not remembered well does not fit the assignment.",
+      "correction": "I remember it clearly."
+    }
+  ],
+  "assignment_task": "Write a short paragraph about a memorable day in your life. Describe what happened, how you felt, and why you still remember it.\n\nThis is for a 4th grade class. Grade accordingly"
+}
