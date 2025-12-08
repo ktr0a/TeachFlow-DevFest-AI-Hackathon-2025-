@@ -6,9 +6,9 @@ DevFest Linz 2025 (AI Hackathon).
 I primarily worked on the Backend (Raw Data analysis, AI integration & feedback generation, FastAPI points).
 
 This fork contains:
-- My original contributions (visible in commit history)
+- My original contributions (visible in the original commit history)
 - Post-hackathon refactoring/cleanup for portfolio purposes
-
+Original Repo: https://github.com/martin-martin/teachflow
 ---
 
 TeachFlow is an AI-powered grading assistant that helps educators provide structured, consistent feedback on student exams. The application analyzes student submissions with LLM support, generates feedback, and highlights suspected incorrect answers for the teacher to review.
