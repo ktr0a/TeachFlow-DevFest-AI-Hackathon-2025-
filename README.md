@@ -1,4 +1,15 @@
 # TeachFlow – AI-Powered Essay Grading Assistant
+*(Hackathon Project - Fork for personal portfolio)*
+
+This repository is a fork of the original team project built during 
+DevFest Linz 2025 (AI Hackathon).  
+I primarily worked on the Backend (Raw Data analysis, AI integration & feedback generation, FastAPI points).
+
+This fork contains:
+- My original contributions (visible in commit history)
+- Post-hackathon refactoring/cleanup for portfolio purposes
+
+---
 
 TeachFlow is an AI-powered grading assistant that helps educators provide structured, consistent feedback on student exams. The application analyzes student submissions with LLM support, generates feedback, and highlights suspected incorrect answers for the teacher to review.
 
