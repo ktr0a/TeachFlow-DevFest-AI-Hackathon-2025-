@@ -1,8 +1,8 @@
 # TeachFlow – AI-Powered Essay Grading Assistant
 *(Hackathon Project - Fork for personal portfolio)*
 
-This repository is a fork of the original team project built during 
-DevFest Linz 2025 (AI Hackathon).  
+This repository is a fork of the original team project built in ~7h during the DevFest Linz 2025 (AI Hackathon).  
+
 I primarily worked on the Backend (Raw Data analysis, AI integration & feedback generation, FastAPI points).
 
 This fork contains:
@@ -27,6 +27,15 @@ The repo ships the project MVP as a FastAPI backend with a Streamlit UI.
 - 👥 **Multi-Student Management**: Track and grade multiple students
 - 📊 **Overview Dashboard**: Quick view of all saved grades and feedback
 - 🎨 **Interface**: Streamlit app for a simple, ready-to-run workflow
+
+## Tech stack
+
+- **Language:** Python 3.13+
+- **Backend:** FastAPI, uvicorn
+- **Frontend:** Streamlit
+- **AI:** Google Gemini (`gemini-2.5-flash`) via `google-generativeai` (pre-cleanup versions use openai (`gpt-5.1`))
+- **Data/Storage:** JSON files 
+- **Tooling:** uv (Python package manager), dotenv
 
 ## Project Structure
 
@@ -88,6 +97,11 @@ The UI opens at `http://localhost:8501` and will talk to the backend at `http://
 6. Use **Refresh saved marks** in the sidebar to reload stored grades.
 
 You can use the rubrics and example exam submissions in `examples/` for testing the app, or write your own.
+
+## Demo
+
+![TeachFlow Streamlit UI](docs/ui-overview.png)
+
 
 ## API Endpoints
 
