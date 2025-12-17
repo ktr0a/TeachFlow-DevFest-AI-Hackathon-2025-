@@ -8,5 +8,15 @@
     "id": "2",
     "surname": "Smith",
     "lastname": "Jane"
+  },
+  {
+    "id": "3",
+    "surname": "Georg",
+    "lastname": "Furtner"
+  },
+  {
+    "id": "4",
+    "surname": "Lukas",
+    "lastname": "Ableidinger"
   }
 ]
