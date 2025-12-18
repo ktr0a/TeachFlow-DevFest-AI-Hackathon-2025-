@@ -38,9 +38,14 @@ def fetch_students():
         return []
 
 
-def submit_essay(student_id: str, essay_text: str, assignment_task: str | None = None):
+def submit_essay(
+    student_id: str,
+    essay_text: str,
+    assignment_task: str | None = None,
+    language: str = "english",
+):
     """Send essay text (and optional assignment task) to backend and return the grading JSON."""
-    payload = {"essay_text": essay_text}
+    payload = {"essay_text": essay_text, "language": language}
     if assignment_task:
         payload["assignment_task"] = assignment_task
 
@@ -138,6 +143,15 @@ with st.sidebar:
     selected_label = st.selectbox("Student", list(student_options.keys()))
     selected_id = str(student_options[selected_label])
 
+    language = st.selectbox(
+        "Language",
+        ["English", "German"],
+        index=0,
+        key="language_select",
+    )
+    language_payload = "german" if language == "German" else "english"
+    st.caption("The assignment task and essay should be written in the selected language.")
+
     st.markdown("---")
     refresh_overview = st.button("Refresh saved marks")
 
@@ -199,6 +213,7 @@ with col1:
                         selected_id,
                         essay_text.strip(),
                         assignment_task.strip() or None,
+                        language_payload,
                     )
                 except Exception as exc:
                     st.error(exc)
@@ -206,7 +221,7 @@ with col1:
                     st.success("Grading completed.")
                     time.sleep(0.5)
                     st.success("Loading Feedback...")
-                    time.sleep(1)
+                    time.sleep(2)
                     load_result_into_editor(selected_id, result)
 
 

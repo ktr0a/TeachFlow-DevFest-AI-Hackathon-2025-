@@ -23,7 +23,8 @@ STUDENTS = {
 # -------------------------------------------------------------
 LLM_MODEL_NAME = "gpt-5.1"
 LLM_SYSTEM_PROMPT = (
-    "You are a strict English teacher. "
+    "You are a strict teacher. "
+    "Follow the language requirements in the user prompt. "
     "Your output must be deterministic, consistent, and strictly JSON without commentary. "
     "Never include natural language outside JSON. "
     "Do not add explanations. "

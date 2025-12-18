@@ -1,8 +1,7 @@
 """
 LLM grading pipeline for analyzing OCR'd student essays and producing feedback.
 
-Prompts are sourced from cfg.py (ANALYSIS_PROMPT_TEMPLATE, SUMMARY_PROMPT_TEMPLATE)
-so they can be adjusted without touching this file.
+Prompts are selected by language via prompting.py (prompts_en.py / prompts_de.py).
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ from typing import Dict, List, Tuple
 from openai import OpenAI
 
 from . import cfg
+from .prompting import Language, get_prompts
 
 DEBUG = False  # set True to print raw LLM output
 
@@ -31,17 +31,146 @@ OUTPUT_DIR = PROJECT_ROOT / "Output"
 DB_MOCKUP_DIR = PROJECT_ROOT / "db_mockup"
 
 
-def _render_template(template: str, context: Dict[str, str]) -> str:
-    """Simple {{placeholder}} replacement using provided context."""
-    rendered = template
-    for key, value in context.items():
-        rendered = rendered.replace(f"{{{{{key}}}}}", value)
-    # Escape double braces inside OCR text or content that might break substitution
-    rendered = rendered.replace("{{{{", "{").replace("}}}}", "}")
-    # Guarantee no accidental placeholder leftovers
-    for key in ["ocr_text", "full_name", "issues_json", "surname", "lastname"]:
-        rendered = rendered.replace(f"{{{{{key}}}}}", "")
-    return rendered
+GRADE_ORDER = ["A", "B", "C", "D", "F"]  # A best, F worst
+
+
+def worse_or_equal_grade(a: str, b: str) -> str:
+    """Return the worse (or equal) grade between a and b."""
+    try:
+        return a if GRADE_ORDER.index(a) >= GRADE_ORDER.index(b) else b
+    except ValueError:
+        return "C"
+
+
+def count_words(text: str) -> int:
+    """Approximate word count for simple guardrails."""
+    return len([w for w in (text or "").strip().split() if w])
+
+
+def compute_issue_counts(issues: list[dict]) -> dict[str, int]:
+    """Count issues by type."""
+    counts: dict[str, int] = {}
+    for it in issues:
+        t = str(it.get("type") or "").strip().lower()
+        if not t:
+            continue
+        counts[t] = counts.get(t, 0) + 1
+    return counts
+
+
+def format_issue_stats(counts: dict[str, int]) -> str:
+    """Human-readable issue stats for the prompt."""
+    if not counts:
+        return "none"
+    return ", ".join([f"{k}:{v}" for k, v in sorted(counts.items())])
+
+
+def detect_opinion_markers_de(text: str) -> bool:
+    lowered = (text or "").lower()
+    markers = ["ich finde", "meiner meinung", "ich denke", "ich glaube", "wir sollten", "man sollte"]
+    return any(m in lowered for m in markers)
+
+
+def detect_opinion_markers_en(text: str) -> bool:
+    lowered = (text or "").lower()
+    markers = ["i think", "in my opinion", "i believe", "we should", "should", "personally"]
+    return any(m in lowered for m in markers)
+
+
+def compute_grade_cap(student_answer: str, issues: list[dict], strictness: float, language: Language) -> str:
+    """
+    Compute a strict maximum grade based on simple rules.
+    strictness > 1.0 => stricter (lower caps)
+    strictness < 1.0 => more lenient (higher caps)
+    """
+    cap = "A"
+    wc = count_words(student_answer or "")
+    counts = compute_issue_counts(issues)
+    total = sum(counts.values())
+
+    # Scale thresholds by strictness (higher strictness => easier to trigger caps)
+    def scaled(n: int) -> int:
+        # Example: strictness 1.3 makes thresholds smaller -> caps trigger earlier
+        return max(1, int(n / max(strictness, 0.1)))
+
+    # Word count guardrails (adjust ranges if your demo uses a different target)
+    if wc < 120:
+        cap = worse_or_equal_grade(cap, "F")
+    elif wc < 160:
+        cap = worse_or_equal_grade(cap, "D")
+
+    # Opinion marker (summary should be neutral)
+    if language == "german":
+        if detect_opinion_markers_de(student_answer):
+            cap = worse_or_equal_grade(cap, "D")
+    else:
+        if detect_opinion_markers_en(student_answer):
+            cap = worse_or_equal_grade(cap, "D")
+
+    # Content and structure issues are the main drivers
+    if counts.get("content", 0) >= scaled(2):
+        cap = worse_or_equal_grade(cap, "D")
+    elif counts.get("content", 0) >= scaled(1):
+        cap = worse_or_equal_grade(cap, "C")
+
+    if counts.get("structure", 0) >= scaled(2):
+        cap = worse_or_equal_grade(cap, "C")
+
+    if counts.get("coherence", 0) >= scaled(2):
+        cap = worse_or_equal_grade(cap, "C")
+
+    # Many total issues => cannot be top grades
+    if total >= scaled(10):
+        cap = worse_or_equal_grade(cap, "D")
+    elif total >= scaled(6):
+        cap = worse_or_equal_grade(cap, "C")
+
+    return cap
+
+
+def _split_or_extract_task_and_answer(essay_text: str, assignment_task: str | None) -> tuple[str, str]:
+    if assignment_task and assignment_task.strip():
+        return assignment_task.strip(), essay_text.strip()
+
+    text = (essay_text or "").strip()
+    markers = [
+        ("Assignment task:", "Student answer:"),
+        ("ASSIGNMENT TASK:", "STUDENT ANSWER:"),
+        ("AUFGABENSTELLUNG:", "SCHÜLERANTWORT:"),
+    ]
+    for task_marker, answer_marker in markers:
+        if task_marker in text and answer_marker in text:
+            before, after = text.split(answer_marker, 1)
+            task_part = before.split(task_marker, 1)[1].strip() if task_marker in before else ""
+            return task_part, after.strip()
+
+    return "", text
+
+
+def _parse_model_json(raw: str, *, student_label: str = "") -> dict:
+    cleaned = (raw or "").strip()
+
+    if cleaned.startswith("```"):
+        parts = cleaned.split("```")
+        cleaned = parts[1].strip() if len(parts) > 1 else cleaned
+
+    if "```" in cleaned:
+        parts = cleaned.split("```")
+        cleaned = max(parts, key=len).strip()
+
+    cleaned = cleaned.replace(",}", "}")
+    cleaned = cleaned.replace(",]", "]")
+    cleaned = cleaned.lstrip(";").strip()
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        label = f" for {student_label}" if student_label else ""
+        print(f"[ERROR] Invalid JSON returned by model{label}: {exc}")
+        print("----- RAW MODEL OUTPUT START -----")
+        print(cleaned)
+        print("----- RAW MODEL OUTPUT END -----")
+        raise
 
 
 def save_json(path: Path, data: dict) -> None:
@@ -101,99 +230,87 @@ class LLMGrader:
         # Final fallback: debug string
         return str(response)
 
-    def analyze_text(self, ocr_text: str, student: dict) -> dict:
-        """
-        Run the analysis chain to detect issues.
-        Returns a dict with key 'issues' (list of issue dicts).
-        """
-        surname = str(student.get("surname", "")).strip()
-        lastname = str(student.get("lastname", "")).strip()
-        full_name = f"{surname} {lastname}".strip()
-        context = {
-            "ocr_text": ocr_text,
-            "full_name": full_name,
-        }
-        user_prompt = _render_template(cfg.ANALYSIS_PROMPT_TEMPLATE, context)
+    def _call_llm_json(self, user_prompt: str, *, student_label: str = "") -> dict:
         system_prompt = cfg.LLM_SYSTEM_PROMPT
         raw = self._call_llm(system_prompt, user_prompt)
         if DEBUG:
             print("----- RAW MODEL OUTPUT -----")
             print(raw)
             print("----- END RAW OUTPUT -------")
-        raw = raw.strip()
-        # Remove markdown fencing if the model wrapped JSON in ```json ... ```
-        if raw.startswith("```"):
-            parts = raw.split("```")
-            raw = parts[1].strip() if len(parts) > 1 else raw
-        # Remove ```json or ``` lines anywhere, not only at start
-        if "```" in raw:
-            parts = raw.split("```")
-            # choose the middle or largest block (heuristic)
-            raw = max(parts, key=len).strip()
+        return _parse_model_json(raw, student_label=student_label)
 
-        # Remove potential trailing commas
-        raw = raw.replace(",}", "}")
-        raw = raw.replace(",]", "]")
+    def analyze_text(
+        self,
+        student_answer: str,
+        student: dict,
+        *,
+        assignment_task: str = "",
+        language: Language = "english",
+        max_issues: int = 12,
+    ) -> dict:
+        """
+        Run the analysis chain to detect issues.
+        Returns a dict with key 'issues' (list of issue dicts).
+        """
+        prompts = get_prompts(language)
+        type_list = "|".join(prompts.issue_types.keys())
+        type_help = "\n".join([f"- {k}: {v}" for k, v in prompts.issue_types.items()])
+        user_prompt = prompts.analysis_template.format(
+            language_name=prompts.language_name,
+            max_issues=max_issues,
+            type_list=type_list,
+            type_help=type_help,
+            assignment_task=(assignment_task or "").strip(),
+            student_answer=(student_answer or "").strip(),
+        )
+        student_label = str(student.get("full_name") or "").strip() or str(student.get("id") or "").strip()
+        return self._call_llm_json(user_prompt, student_label=student_label)
 
-        # Remove leading/trailing semicolons or stray characters
-        raw = raw.lstrip(";").strip()
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError as exc:
-            print(f"[ERROR] Invalid JSON returned by model for student {student.get('surname', '')}: {exc}")
-            print("----- RAW MODEL OUTPUT START -----")
-            print(raw)
-            print("----- RAW MODEL OUTPUT END -----")
-            raise
-
-    def summarize_feedback(self, ocr_text: str, issues: List[dict], student: dict) -> dict:
+    def summarize_feedback(
+        self,
+        student_answer: str,
+        issues: List[dict],
+        student: dict,
+        *,
+        assignment_task: str = "",
+        language: Language = "english",
+    ) -> dict:
         """
         Run the summary chain to produce grade and summary feedback.
         Returns a dict with keys 'grade' and 'summary_feedback'.
         """
         issues_json = json.dumps({"issues": issues}, ensure_ascii=False)
-        surname = str(student.get("surname", "")).strip()
-        lastname = str(student.get("lastname", "")).strip()
-        full_name = f"{surname} {lastname}".strip()
-        context = {
-            "ocr_text": ocr_text,
-            "issues_json": issues_json,
-            "surname": surname,
-            "lastname": lastname,
-            "full_name": full_name,
-        }
-        user_prompt = _render_template(cfg.SUMMARY_PROMPT_TEMPLATE, context)
-        system_prompt = cfg.LLM_SYSTEM_PROMPT
-        raw = self._call_llm(system_prompt, user_prompt)
-        if DEBUG:
-            print("----- RAW MODEL OUTPUT -----")
-            print(raw)
-            print("----- END RAW OUTPUT -------")
-        raw = raw.strip()
-        # Remove markdown fencing if the model wrapped JSON in ```json ... ```
-        if raw.startswith("```"):
-            parts = raw.split("```")
-            raw = parts[1].strip() if len(parts) > 1 else raw
-        # Remove ```json or ``` lines anywhere, not only at start
-        if "```" in raw:
-            parts = raw.split("```")
-            # choose the middle or largest block (heuristic)
-            raw = max(parts, key=len).strip()
+        prompts = get_prompts(language)
+        wc = count_words(student_answer or "")
+        issue_counts = compute_issue_counts(issues)
+        issue_stats = format_issue_stats(issue_counts)
+        grade_cap = compute_grade_cap(student_answer or "", issues, prompts.strictness, language)
+        user_prompt = prompts.summary_template.format(
+            language_name=prompts.language_name,
+            assignment_task=(assignment_task or "").strip(),
+            student_answer=(student_answer or "").strip(),
+            issues_json=issues_json,
+            word_count=wc,
+            issue_stats=issue_stats,
+            grade_cap=grade_cap,
+        )
+        student_label = str(student.get("full_name") or "").strip() or str(student.get("id") or "").strip()
+        summary_obj = self._call_llm_json(user_prompt, student_label=student_label)
 
-        # Remove potential trailing commas
-        raw = raw.replace(",}", "}")
-        raw = raw.replace(",]", "]")
+        model_grade = str(summary_obj.get("grade") or "").strip().upper()
+        if model_grade not in GRADE_ORDER:
+            model_grade = "C"
 
-        # Remove leading/trailing semicolons or stray characters
-        raw = raw.lstrip(";").strip()
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError as exc:
-            print(f"[ERROR] Invalid JSON returned by model for student {student.get('surname', '')}: {exc}")
-            print("----- RAW MODEL OUTPUT START -----")
-            print(raw)
-            print("----- RAW MODEL OUTPUT END -----")
-            raise
+        cap_grade = str(grade_cap or "").strip().upper()
+        if cap_grade not in GRADE_ORDER:
+            cap_grade = "C"
+
+        final_grade = model_grade
+        if GRADE_ORDER.index(final_grade) < GRADE_ORDER.index(cap_grade):
+            final_grade = cap_grade
+
+        summary_obj["grade"] = final_grade
+        return summary_obj
 
     @staticmethod
     def build_final_json(student_id: str, student: dict, issues: List[dict], summary: dict) -> dict:
@@ -207,7 +324,13 @@ class LLMGrader:
         }
 
 
-def grade_single_student_essay(student_id: str, essay_text: str) -> dict:
+def grade_single_student_essay(
+    student_id: str,
+    essay_text: str,
+    *,
+    assignment_task: str | None = None,
+    language: Language = "english",
+) -> dict:
     """
     Convenience function for FastAPI:
     - Looks up student info from cfg.STUDENTS
@@ -223,14 +346,27 @@ def grade_single_student_essay(student_id: str, essay_text: str) -> dict:
 
     grader = LLMGrader()
 
+    assignment_task_text, student_answer = _split_or_extract_task_and_answer(essay_text, assignment_task)
+
     # Step 1: analysis (issues)
-    analysis = grader.analyze_text(essay_text, student)
+    analysis = grader.analyze_text(
+        student_answer,
+        student,
+        assignment_task=assignment_task_text,
+        language=language,
+    )
     issues = analysis.get("issues", [])
     if not isinstance(issues, list):
         issues = []
 
     # Step 2: summary (grade + summary_feedback)
-    summary = grader.summarize_feedback(essay_text, issues, student)
+    summary = grader.summarize_feedback(
+        student_answer,
+        issues,
+        student,
+        assignment_task=assignment_task_text,
+        language=language,
+    )
 
     # Build final JSON
     final_json = grader.build_final_json(str(student_id), student, issues, summary)

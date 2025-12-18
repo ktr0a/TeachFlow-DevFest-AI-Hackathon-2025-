@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Literal
 
 # Load environment variables from .env file
 from dotenv import load_dotenv
@@ -7,6 +7,7 @@ load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from . import cfg
 from .llm_pipeline import grade_single_student_essay
@@ -27,10 +28,16 @@ def _final_json_path(student_id: str) -> Path:
     return DB_MOCKUP_DIR / f"{student_id}.json"
 
 
+class SubmissionRequest(BaseModel):
+    essay_text: str
+    assignment_task: str | None = None
+    language: Literal["english", "german"] = "english"
+
+
 @app.post("/submissions/{student_id}")
 async def create_submission(
     student_id: str,
-    payload: Dict = Body(..., description="Payload must contain an 'essay_text' field; 'assignment_task' is optional."),
+    payload: SubmissionRequest = Body(...),
 ):
     """
     CREATE:
@@ -38,15 +45,17 @@ async def create_submission(
     - Payload shape:
         {
             "essay_text": "<full essay text>",
-            "assignment_task": "<original homework prompt (optional)>"
+            "assignment_task": "<original homework prompt (optional)>",
+            "language": "english|german"
         }
     - Text is stored (id, text) for this session if you use an in-memory store.
-    - LLM grading is performed on a combined "task + answer" string.
+    - LLM grading is performed using the assignment task (if provided) and the student answer.
     - Final JSON is saved into teachflow/db_mockup/{student_id}.json.
     - Final JSON (including assignment_task) is returned in the response.
     """
-    essay_text = payload.get("essay_text")
-    assignment_task = payload.get("assignment_task") or ""
+    essay_text = payload.essay_text
+    assignment_task = payload.assignment_task or ""
+    language = payload.language
 
     if not isinstance(essay_text, str) or not essay_text.strip():
         raise HTTPException(status_code=400, detail="Missing or empty 'essay_text' field.")
@@ -59,19 +68,13 @@ async def create_submission(
         # If text_store is not present or not needed, you can ignore this block.
         pass
 
-    # Combine assignment task + student answer into one string for the LLM
-    if assignment_task.strip():
-        combined_text = (
-            "Assignment task:\n"
-            f"{assignment_task.strip()}\n\n"
-            "Student answer:\n"
-            f"{essay_text.strip()}"
-        )
-    else:
-        combined_text = essay_text.strip()
-
     try:
-        result_json = grade_single_student_essay(student_id, combined_text)
+        result_json = grade_single_student_essay(
+            student_id=student_id,
+            essay_text=essay_text.strip(),
+            assignment_task=assignment_task.strip() or None,
+            language=language,
+        )
     except ValueError as e:
         raise HTTPException(status_code=500, detail=f"Invalid LLM output: {e}")
     except Exception as e:
