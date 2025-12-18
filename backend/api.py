@@ -73,7 +73,7 @@ async def create_submission(
     try:
         result_json = grade_single_student_essay(student_id, combined_text)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Invalid LLM output: {e}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"LLM grading failed: {e}")
 
