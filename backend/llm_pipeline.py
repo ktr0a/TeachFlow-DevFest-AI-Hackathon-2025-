@@ -67,7 +67,7 @@ class LLMGrader:
             raise RuntimeError("OPENAI_API_KEY environment variable is not set.")
         self.client = OpenAI(api_key=api_key)
 
-    def _call_llm(self, system_prompt: str, user_prompt: str, max_completion_tokens: int = 1500) -> str:
+    def _call_llm(self, system_prompt: str, user_prompt: str, max_completion_tokens: int = 10000) -> str:
         """
         Stable call to the OpenAI Responses API.
         This SDK version requires max_output_tokens (NOT max_completion_tokens).
