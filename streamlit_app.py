@@ -2,6 +2,7 @@ from typing import Any, Dict, List
 
 import requests
 import streamlit as st
+import time
 
 
 # Hide all Streamlit warnings (stAlert elements)
@@ -202,8 +203,13 @@ with col1:
                 except Exception as exc:
                     st.error(exc)
                 else:
+                    st.success("Grading completed.")
+                    time.sleep(0.5)
+                    st.success("Loading Feedback...")
+                    time.sleep(1)
                     load_result_into_editor(selected_id, result)
-                    st.success("Grading completed and feedback loaded.")
+
+
 
 with col2:
     if st.button("Load last saved result for this student"):
